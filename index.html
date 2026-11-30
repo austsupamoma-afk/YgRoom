@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YgRoom</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#remote{display:flex;flex-wrap:wrap;width:100%;height:100%}
+.r{flex:1 1 50%;min-height:50%}#remote.has .r{flex:1 1 25%;min-height:25%}#remote.has .r.big{flex:1 1 100%;min-height:70%;order:-1}
+#local{position:fixed;top:8px;right:8px;width:100px;height:140px;background:#222;border-radius:8px;overflow:hidden;z-index:5}
+</style>
+<script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
+</head>
+<body>
+<div id="remote"></div>
+<div id="local"></div>
+<script>
+const p = new URLSearchParams(location.search);
+const APP_ID = p.get("appid") || "13f0e87ea6a743238071a3d1e43b7dcb";
+const channel = p.get("channel") || "YouGud";
+const token=(p.get("token")||"").replace(/ /g, "+") || null;
+        
+  
+const client = AgoraRTC.createClient({mode:"rtc",codec:"vp8"});
+let mic, cam, micOn = true, camOn = true;
+client.enableAudioVolumeIndicator();client.on("volume-indicator", function(v){let top = null, max = 5; v.forEach(function(x){ if (max < x.level) { max =x.level; top =x.uid; } }); document.querySelectorAll("#remote div").forEach(function(d) { d.style.transition = "transform 0.3s"; d.style.transform = "scale(1)"; d.style.zIndex = 0; }); if (top) { const e =  document.getElementById("u" + top); if (e) { e.style.transform ="scale(1.5)"; e.style.zIndex = 5; } } });
+client.on("user-published", async (u, type) => {
+  await client.subscribe(u, type);
+  if (type === "video") {
+    let d = document.getElementById("u" + u.uid);
+    if (!d) {
+      d = document.createElement("div");
+      d.id = "u" + u.uid;
+      d.className = "r";
+      document.getElementById("remote").append(d);
+    }
+    u.videoTrack.play(d);
+  }
+  if (type === "audio") u.audioTrack.play();
+});
+client.on("user-left", u => {
+  const d = document.getElementById("u" + u.uid);
+  if (d) d.remove();
+});
+
+async function joinRoom() {
+  await client.join(APP_ID, channel, token,null);
+  [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks();
+  cam.play("local");
+  await client.publish([mic, cam]);
+}
+async function toggleMic() { micOn = !micOn; await mic.setEnabled(micOn); }
+async function toggleCam() { camOn = !camOn; await cam.setEnabled(camOn); }
+async function switchCam() {
+  const cams = await AgoraRTC.getCameras();
+  const cur = cam.getTrackLabel();
+  const next = cams.find(c => c.label !== cur);
+  if (next) await cam.setDevice(next.deviceId);
+}
+async function leaveRoom() {
+  if (mic) mic.close();
+  if (cam) cam.close();
+  await client.leave();
+}
+joinRoom().catch(e =>alert(e.message));
+</script>
+</body>
+</html>
