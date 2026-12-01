@@ -1,0 +1,8 @@
+{
+  "name": "ygroom",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "."
+  }
+}
